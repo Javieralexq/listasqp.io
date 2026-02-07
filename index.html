@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polycoas | Gestión de Materiales Peligrosos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        /* Custom Chart Container Styles as per requirements */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        /* Custom Scrollbar for tables */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .nfpa-diamond {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            width: 40px;
+            height: 40px;
+            transform: rotate(45deg);
+            font-size: 10px;
+            font-weight: bold;
+            color: black;
+            border: 1px solid #666;
+            margin: 10px;
+        }
+        .nfpa-quad {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: rotate(-45deg);
+        }
+        .nfpa-blue { background-color: #4299e1; }
+        .nfpa-red { background-color: #f56565; }
+        .nfpa-yellow { background-color: #ecc94b; }
+        .nfpa-white { background-color: white; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+    <!-- Chosen Palette: Warm Neutrals with Safety Accents (Slate, White, Safety Yellow, Fire Red, Info Blue) -->
+    <!-- Application Structure Plan: 
+         1. Header: Branding and Navigation.
+         2. Hero/Intro: Context setting for the presentation aspect.
+         3. Dashboard Stats: Visual summary of the inventory risks (Chart.js).
+         4. Master List Module: The core data table with filtering and detailed views.
+         5. SDS Deep Dive: Educational accordion to explain the 16 sections (The "Presentation" content).
+         6. Compatibility Tool: Interactive utility for storage safety.
+         Rationale: This structure flows from "Big Picture" -> "Detailed Data" -> "Understanding the Data" -> "Actionable Safety".
+    -->
+
+    <!-- Navbar -->
+    <nav class="bg-slate-900 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl font-bold tracking-wider text-yellow-400">POLYCOAS</span>
+                    <span class="ml-2 text-sm text-slate-300 border-l border-slate-600 pl-2">Seguridad Industrial</span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <button onclick="navTo('dashboard')" class="hover:bg-slate-700 px-3 py-2 rounded-md text-sm font-medium transition-colors">Dashboard</button>
+                        <button onclick="navTo('inventory')" class="hover:bg-slate-700 px-3 py-2 rounded-md text-sm font-medium transition-colors">Lista Maestra</button>
+                        <button onclick="navTo('sds-guide')" class="hover:bg-slate-700 px-3 py-2 rounded-md text-sm font-medium transition-colors">Guía SDS</button>
+                        <button onclick="navTo('compatibility')" class="hover:bg-slate-700 px-3 py-2 rounded-md text-sm font-medium transition-colors">Compatibilidad</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+        <!-- Section 1: Introduction & Context -->
+        <section id="dashboard" class="animate-fade-in">
+            <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-yellow-500 mb-8">
+                <h1 class="text-3xl font-bold text-slate-900 mb-2">Gestión de Materiales Peligrosos</h1>
+                <p class="text-lg text-slate-600">
+                    Bienvenido al portal de seguridad de <strong>Polycoas</strong>. Esta plataforma centraliza nuestra Lista Maestra de Productos Químicos y proporciona herramientas críticas para la interpretación de Hojas de Datos de Seguridad (SDS) y gestión de almacenamiento.
+                </p>
+                <div class="mt-4 flex flex-wrap gap-4">
+                    <div class="bg-blue-50 text-blue-800 px-4 py-2 rounded-full text-sm font-semibold flex items-center">
+                        <span class="mr-2">ℹ️</span> Objetivo: Cumplimiento Normativo & Seguridad Operativa
+                    </div>
+                    <div class="bg-red-50 text-red-800 px-4 py-2 rounded-full text-sm font-semibold flex items-center">
+                        <span class="mr-2">⚠️</span> Prioridad: Prevención de Riesgos Químicos
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Charts -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+                <!-- Stat Card 1 -->
+                <div class="bg-white p-6 rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                    <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">Distribución por Peligro</h3>
+                    <div class="chart-container">
+                        <canvas id="hazardChart"></canvas>
+                    </div>
+                    <p class="text-xs text-center text-slate-400 mt-2">Basado en clasificación GHS principal</p>
+                </div>
+                
+                <!-- Stat Card 2 -->
+                <div class="bg-white p-6 rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                    <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">Estado Físico del Inventario</h3>
+                    <div class="chart-container">
+                        <canvas id="stateChart"></canvas>
+                    </div>
+                     <p class="text-xs text-center text-slate-400 mt-2">Volumen total de almacenamiento</p>
+                </div>
+
+                <!-- KPI Card -->
+                <div class="bg-white p-6 rounded-xl shadow-sm hover:shadow-md transition-shadow flex flex-col justify-center">
+                    <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">Resumen de Cumplimiento</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <span class="text-slate-600">Total Sustancias</span>
+                            <span class="text-2xl font-bold text-slate-800" id="total-chem-count">0</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <span class="text-slate-600">SDS Actualizados</span>
+                            <span class="text-xl font-bold text-green-600">100%</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <span class="text-slate-600">Alta Inflamabilidad</span>
+                            <span class="text-xl font-bold text-red-600" id="high-flam-count">0</span>
+                        </div>
+                        <div class="bg-yellow-50 p-3 rounded-lg mt-4">
+                            <p class="text-sm text-yellow-800 font-medium">⚡ Acción Requerida: Revisión trimestral de almacenamiento de peróxidos programada para el 15 de Oct.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Master Chemical List -->
+        <section id="inventory" class="scroll-mt-24">
+            <div class="flex flex-col md:flex-row justify-between items-end md:items-center mb-6 border-b border-slate-200 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Lista Maestra de Productos Químicos</h2>
+                    <p class="text-slate-500 mt-1">Base de datos centralizada de Polycoas.</p>
+                </div>
+                <div class="flex gap-2 mt-4 md:mt-0">
+                    <input type="text" id="searchInput" placeholder="Buscar por nombre o CAS..." class="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none w-full md:w-64">
+                    <select id="filterCategory" class="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                        <option value="all">Todos los Peligros</option>
+                        <option value="Flammable">Inflamables</option>
+                        <option value="Corrosive">Corrosivos</option>
+                        <option value="Toxic">Tóxicos</option>
+                        <option value="Health">Riesgo Salud</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Table Container -->
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200">
+                <div class="overflow-x-auto custom-scroll">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Producto / CAS</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Uso Principal</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Clasificación GHS</th>
+                                <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider">NFPA 704</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-slate-200" id="chemicalTableBody">
+                            <!-- Rows generated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-between items-center text-sm text-slate-500">
+                    <span id="showing-count">Mostrando 0 resultados</span>
+                    <span class="hidden sm:inline">Haga clic en "Ver Detalles" para información de emergencia.</span>
+                </div>
+            </div>
+            
+            <!-- Detail Modal (Hidden by default) -->
+            <div id="detailPanel" class="hidden fixed inset-0 bg-slate-900 bg-opacity-50 flex items-center justify-center z-50 p-4">
+                <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+                    <div class="p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h3 class="text-2xl font-bold text-slate-900" id="modalTitle">Chemical Name</h3>
+                                <p class="text-sm text-slate-500 font-mono" id="modalCAS">CAS: 00-00-0</p>
+                            </div>
+                            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <div class="bg-slate-50 p-4 rounded-lg">
+                                <h4 class="font-semibold text-slate-700 mb-2 border-b border-slate-200 pb-1">Identificación de Peligros</h4>
+                                <div id="modalHazards" class="flex flex-wrap gap-2"></div>
+                            </div>
+                            <div class="bg-slate-50 p-4 rounded-lg">
+                                <h4 class="font-semibold text-slate-700 mb-2 border-b border-slate-200 pb-1">EPP Requerido</h4>
+                                <div id="modalPPE" class="text-2xl tracking-widest"></div>
+                                <p class="text-xs text-slate-500 mt-2">Consultar Sección 8 del SDS para especificaciones.</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div>
+                                <h4 class="font-semibold text-red-600 flex items-center"><span class="mr-2">🔥</span> Medidas contra Incendios</h4>
+                                <p class="text-sm text-slate-700 bg-red-50 p-3 rounded" id="modalFire">Content</p>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-blue-600 flex items-center"><span class="mr-2">🚑</span> Primeros Auxilios</h4>
+                                <p class="text-sm text-slate-700 bg-blue-50 p-3 rounded" id="modalFirstAid">Content</p>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-yellow-600 flex items-center"><span class="mr-2">🧹</span> Derrames y Fugas</h4>
+                                <p class="text-sm text-slate-700 bg-yellow-50 p-3 rounded" id="modalSpill">Content</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-100 px-6 py-4 flex justify-end">
+                        <button onclick="closeModal()" class="bg-slate-800 text-white px-4 py-2 rounded hover:bg-slate-700 transition-colors">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: SDS Educational Presentation -->
+        <section id="sds-guide" class="scroll-mt-24">
+            <div class="bg-gradient-to-r from-slate-800 to-slate-900 rounded-2xl shadow-lg p-8 text-white mb-8">
+                <div class="flex flex-col md:flex-row items-center gap-6">
+                    <div class="md:w-2/3">
+                        <h2 class="text-2xl font-bold text-yellow-400 mb-3">La Hoja de Datos de Seguridad (SDS)</h2>
+                        <p class="text-slate-300 mb-4 leading-relaxed">
+                            La SDS no es solo un papel; es la fuente primaria de verdad para la seguridad química. Consta de 16 secciones estandarizadas globalmente (GHS) que deben ser comprendidas por todo el personal de Polycoas.
+                        </p>
+                        <p class="text-sm text-slate-400 italic">Explore las secciones clave a continuación para entender dónde buscar información crítica.</p>
+                    </div>
+                    <div class="md:w-1/3 flex justify-center">
+                        <div class="text-6xl border-4 border-white rounded-lg p-4 font-bold opacity-20">SDS</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Interactive SDS Navigator -->
+                <div class="lg:col-span-1 space-y-2">
+                    <h3 class="font-bold text-slate-700 mb-3 px-2">Las 16 Secciones</h3>
+                    <div id="sds-buttons" class="space-y-1 h-96 overflow-y-auto custom-scroll pr-2">
+                        <!-- Buttons generated by JS -->
+                    </div>
+                </div>
+
+                <!-- SDS Content Display -->
+                <div class="lg:col-span-2 bg-white rounded-xl shadow border border-slate-200 p-8 relative">
+                    <div class="absolute top-0 right-0 bg-yellow-100 text-yellow-800 text-xs font-bold px-3 py-1 rounded-bl-lg rounded-tr-lg">GUÍA INTERACTIVA</div>
+                    <div id="sds-content-display" class="h-full flex flex-col justify-center animate-fade-in">
+                        <h4 class="text-2xl font-bold text-blue-900 mb-4" id="sds-title">Seleccione una Sección</h4>
+                        <div class="prose prose-slate">
+                            <p class="text-lg text-slate-600" id="sds-desc">Haga clic en los botones de la izquierda para explorar el contenido y la importancia de cada sección de una Hoja de Datos de Seguridad.</p>
+                            <div id="sds-tip" class="hidden mt-6 bg-blue-50 border-l-4 border-blue-500 p-4 text-blue-700 italic"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Compatibility Matrix -->
+        <section id="compatibility" class="scroll-mt-24 mb-12">
+             <div class="flex flex-col md:flex-row justify-between items-end md:items-center mb-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Verificador de Compatibilidad</h2>
+                    <p class="text-slate-500 mt-1">Herramienta para decisiones de almacenamiento seguro.</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
+                <div class="p-8 grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
+                    
+                    <!-- Selection A -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-medium text-slate-700">Sustancia A (Existente)</label>
+                        <select id="chemA" class="w-full p-3 border border-slate-300 rounded-lg bg-slate-50 focus:ring-2 focus:ring-blue-500 transition-shadow cursor-pointer">
+                            <option value="">Seleccionar Clase...</option>
+                            <option value="Flammable">Líquidos Inflamables</option>
+                            <option value="Oxidizer">Oxidantes</option>
+                            <option value="Acid">Ácidos</option>
+                            <option value="Base">Bases (Alcalinos)</option>
+                            <option value="Toxic">Tóxicos</option>
+                            <option value="Reactive">Reactivos con Agua</option>
+                        </select>
+                    </div>
+
+                    <!-- Visual Indicator -->
+                    <div class="flex flex-col items-center justify-center">
+                        <div id="compat-indicator" class="w-24 h-24 rounded-full bg-slate-100 flex items-center justify-center text-4xl shadow-inner transition-colors duration-500">
+                            ❓
+                        </div>
+                        <p id="compat-text" class="mt-4 font-bold text-lg text-slate-400 text-center">Seleccione dos clases</p>
+                    </div>
+
+                    <!-- Selection B -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-medium text-slate-700">Sustancia B (A Almacenar)</label>
+                        <select id="chemB" class="w-full p-3 border border-slate-300 rounded-lg bg-slate-50 focus:ring-2 focus:ring-blue-500 transition-shadow cursor-pointer">
+                            <option value="">Seleccionar Clase...</option>
+                            <option value="Flammable">Líquidos Inflamables</option>
+                            <option value="Oxidizer">Oxidantes</option>
+                            <option value="Acid">Ácidos</option>
+                            <option value="Base">Bases (Alcalinos)</option>
+                            <option value="Toxic">Tóxicos</option>
+                            <option value="Reactive">Reactivos con Agua</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Explanation Panel -->
+                <div id="compat-details" class="bg-slate-50 p-6 border-t border-slate-200 hidden animate-fade-in">
+                    <h4 class="font-bold text-slate-800 mb-2">Recomendación de Gestión:</h4>
+                    <p id="compat-desc" class="text-slate-600"></p>
+                </div>
+            </div>
+        </section>
+
+        <footer class="text-center text-slate-400 py-8 border-t border-slate-200 mt-12">
+            <p class="font-semibold">Polycoas - Polymers Coatings & Adhesives Solutions</p>
+            <p class="text-sm mt-1">Departamento de Seguridad Industrial e Higiene &copy; 2024</p>
+        </footer>
+
+    </main>
+
+    <!-- Data and Logic -->
+    <script>
+        // --- 1. DATA STORE ---
+        
+        // Master List of Chemicals (Simulated for Polycoas context)
+        const chemicals = [
+            { 
+                id: 1, 
+                name: "Acetona", 
+                cas: "67-64-1", 
+                usage: "Solvente de limpieza", 
+                class: "Flammable", 
+                nfpa: { h: 1, f: 3, r: 0, s: "" }, 
+                ppe: "Gafas, Guantes de Butilo",
+                hazards: ["Inflamable", "Irritante Ocular"],
+                details: {
+                    fire: "Utilizar espuma resistente al alcohol, CO2 o polvo químico seco. El agua puede ser ineficaz.",
+                    firstAid: "Inhalación: Aire fresco. Piel: Lavar con agua y jabón. Ojos: Enjuagar 15 min.",
+                    spill: "Eliminar fuentes de ignición. Absorber con arena o tierra."
+                }
+            },
+            { 
+                id: 2, 
+                name: "Tolueno", 
+                cas: "108-88-3", 
+                usage: "Diluyente de pinturas", 
+                class: "Flammable", 
+                nfpa: { h: 2, f: 3, r: 0, s: "" }, 
+                ppe: "Respirador Orgánico, Guantes Viton",
+                hazards: ["Inflamable", "Tóxico Reproductivo", "Irritante Piel"],
+                details: {
+                    fire: "Vapores más pesados que el aire. Usar espuma, polvo químico seco.",
+                    firstAid: "No inducir el vómito si se ingiere. Buscar atención médica inmediata.",
+                    spill: "Evitar entrada en desagües. Ventilar zona."
+                }
+            },
+            { 
+                id: 3, 
+                name: "Ácido Sulfúrico (98%)", 
+                cas: "7664-93-9", 
+                usage: "Ajuste de pH / Catalizador", 
+                class: "Corrosive", 
+                nfpa: { h: 3, f: 0, r: 2, s: "W" }, 
+                ppe: "Pantalla facial, Traje antiácido",
+                hazards: ["Corrosivo Severo", "Carcinógeno"],
+                details: {
+                    fire: "No es inflamable pero reacciona violentamente con agua generando calor.",
+                    firstAid: "Lavar inmediatamente con agua por 30 min. NO neutralizar químicamente en piel.",
+                    spill: "Neutralizar con cal o bicarbonato de sodio con precaución."
+                }
+            },
+            { 
+                id: 4, 
+                name: "Resina Epóxica (Bisphenol A)", 
+                cas: "25068-38-6", 
+                usage: "Componente Base Adhesivo", 
+                class: "Health", 
+                nfpa: { h: 2, f: 1, r: 0, s: "" }, 
+                ppe: "Guantes de Nitrilo, Mangas largas",
+                hazards: ["Sensibilizante Cutáneo", "Irritante"],
+                details: {
+                    fire: "Usar agua pulverizada, espuma, polvo químico seco.",
+                    firstAid: "Lavar piel con abundante agua y jabón. Quitar ropa contaminada.",
+                    spill: "Recoger mecánicamente. Evitar polución del suelo."
+                }
+            },
+            { 
+                id: 5, 
+                name: "Diisocianato de Tolueno (TDI)", 
+                cas: "584-84-9", 
+                usage: "Endurecedor PU", 
+                class: "Toxic", 
+                nfpa: { h: 3, f: 1, r: 1, s: "" }, 
+                ppe: "Traje completo, Respirador aire asistido",
+                hazards: ["Muy Tóxico", "Sensibilizante Respiratorio", "Cancerígeno"],
+                details: {
+                    fire: "Genera vapores de cianuro y óxidos de nitrógeno al arder.",
+                    firstAid: "Trasladar al aire fresco inmediatamente. Oxígeno si respira con dificultad.",
+                    spill: "Neutralizar con solución descontaminante (agua/amoniaco/detergente)."
+                }
+            },
+            { 
+                id: 6, 
+                name: "Peróxido de Metiletilcetona (MEKP)", 
+                cas: "1338-23-4", 
+                usage: "Catalizador Poliéster", 
+                class: "Oxidizer", 
+                nfpa: { h: 3, f: 2, r: 2, s: "OX" }, 
+                ppe: "Gafas de seguridad, Guantes Neopreno",
+                hazards: ["Peróxido Orgánico", "Corrosivo Ocular"],
+                details: {
+                    fire: "Peligro de explosión por calor. Combatir incendio desde distancia.",
+                    firstAid: "Ojos: Enjuagar inmediatamente. Riesgo de ceguera permanente.",
+                    spill: "No usar aserrín ni materiales combustibles. Usar vermiculita húmeda."
+                }
+            },
+            { 
+                id: 7, 
+                name: "Hidróxido de Sodio (50%)", 
+                cas: "1310-73-2", 
+                usage: "Limpieza CIP / Neutralización", 
+                class: "Corrosive", 
+                nfpa: { h: 3, f: 0, r: 1, s: "" }, 
+                ppe: "Gafas estancas, Guantes goma",
+                hazards: ["Corrosivo Metales", "Quemaduras Graves"],
+                details: {
+                    fire: "El contacto con metales puede generar hidrógeno inflamable.",
+                    firstAid: "Irrigar ojos/piel inmediatamente. No inducir vómito.",
+                    spill: "Contener. Neutralizar con ácido diluido (acético)."
+                }
+            },
+            { 
+                id: 8, 
+                name: "Dióxido de Titanio", 
+                cas: "13463-67-7", 
+                usage: "Pigmento Blanco", 
+                class: "Health", 
+                nfpa: { h: 1, f: 0, r: 0, s: "" }, 
+                ppe: "Mascarilla N95 (polvo)",
+                hazards: ["Irritación mecánica", "Carcinógeno (inhalación polvo)"],
+                details: {
+                    fire: "No combustible.",
+                    firstAid: "Aire fresco. Lavar ojos con agua.",
+                    spill: "Evitar levantar polvo. Barrer en húmedo o aspirar."
+                }
+            },
+             { 
+                id: 9, 
+                name: "Alcohol Isopropílico", 
+                cas: "67-63-0", 
+                usage: "Sanitización / Solvente", 
+                class: "Flammable", 
+                nfpa: { h: 1, f: 3, r: 0, s: "" }, 
+                ppe: "Guantes nitrilo, Gafas",
+                hazards: ["Inflamable", "Irritante Ocular", "Narcótico"],
+                details: {
+                    fire: "Altamente inflamable. Vapores viajan a fuentes de ignición.",
+                    firstAid: "Aire fresco. Si se ingiere, enjuagar boca.",
+                    spill: "Diluir con mucha agua para reducir riesgo de incendio."
+                }
+            },
+            { 
+                id: 10, 
+                name: "Acetato de Etilo", 
+                cas: "141-78-6", 
+                usage: "Solvente Recubrimientos", 
+                class: "Flammable", 
+                nfpa: { h: 1, f: 3, r: 0, s: "" }, 
+                ppe: "Respirador vapores, Guantes PVA",
+                hazards: ["Inflamable", "Irritante", "Somnolencia"],
+                details: {
+                    fire: "Usar espuma resistente al alcohol. Refrigerar contenedores expuestos.",
+                    firstAid: "Aire fresco. Lavar piel con agua y jabón.",
+                    spill: "Ventilar. Absorber con material inerte."
+                }
+            }
+        ];
+
+        // SDS Sections Content
+        const sdsSections = [
+            { id: 1, title: "1. Identificación", content: "Nombre del producto, uso recomendado, datos del proveedor y teléfono de emergencia.", tip: "Verifique siempre que el nombre en la etiqueta coincida con esta sección." },
+            { id: 2, title: "2. Identificación de Peligros", content: "Clasificación GHS, pictogramas, palabras de advertencia (Peligro/Atención) e indicaciones de peligro (Frases H).", tip: "Esta es la sección más crítica para una evaluación rápida de riesgos." },
+            { id: 3, title: "3. Composición", content: "Ingredientes peligrosos, concentraciones y números CAS para identificación química precisa.", tip: "Use el número CAS para buscar información médica o toxicológica específica." },
+            { id: 4, title: "4. Primeros Auxilios", content: "Medidas inmediatas en caso de exposición (inhalación, piel, ojos, ingestión).", tip: "¡LÉALO ANTES de usar el producto! En una emergencia no habrá tiempo." },
+            { id: 5, title: "5. Medidas contra Incendios", content: "Medios de extinción adecuados (y cuáles evitar), peligros específicos de la quema.", tip: "¿Agua o Espuma? Usar el agente incorrecto puede empeorar el fuego." },
+            { id: 6, title: "6. Medidas ante Vertido", content: "Procedimientos de contención, limpieza y protección para el personal de respuesta.", tip: "Define si necesita evacuar o si puede contenerlo localmente." },
+            { id: 7, title: "7. Manipulación y Almacenamiento", content: "Condiciones seguras, incompatibilidades, temperaturas recomendadas.", tip: "Clave para prevenir reacciones accidentales en el almacén." },
+            { id: 8, title: "8. Protección Personal (EPP)", content: "Límites de exposición (TLV/PEL) y equipo de protección específico (guantes, respiradores).", tip: "No asuma que cualquier guante sirve; verifique el material específico aquí." },
+            { id: 9, title: "9. Propiedades Físicas/Químicas", content: "Aspecto, pH, punto de inflamación, densidad, solubilidad.", tip: "El punto de inflamación le dice a qué temperatura el producto puede encenderse." },
+            { id: 10, title: "10. Estabilidad y Reactividad", content: "Estabilidad química y posibilidad de reacciones peligrosas.", tip: "Consulte aquí antes de mezclar cualquier producto." },
+            { id: 11, title: "11. Información Toxicológica", content: "Efectos a la salud agudos y crónicos, vías de entrada, LD50.", tip: "Identifica efectos a largo plazo como cáncer o daño reproductivo." },
+            { id: 12, title: "12. Información Ecológica", content: "Toxicidad para organismos acuáticos, persistencia en el medio ambiente.", tip: "Crucial para gestionar derrames al exterior." },
+            { id: 13, title: "13. Eliminación", content: "Métodos de desecho conforme a regulaciones locales.", tip: "Nunca vierta químicos al drenaje sin consultar esta sección." },
+            { id: 14, title: "14. Transporte", content: "Número UN, clase de riesgo para transporte (DOT/ADR).", tip: "Necesario para generar guías de remisión y etiquetas de envío." },
+            { id: 15, title: "15. Reglamentación", content: "Legislación específica (TSCA, REACH, listados nacionales).", tip: "Información para cumplimiento legal y reportes." },
+            { id: 16, title: "16. Otra Información", content: "Fecha de revisión, glosario, referencias.", tip: "Asegúrese de que la SDS sea reciente (menos de 3-5 años)." }
+        ];
+
+        // Compatibility Logic (Simplified Matrix)
+        const compatibilityRules = {
+            "Flammable": { "Oxidizer": "DANGER", "Acid": "CAUTION", "Base": "SAFE", "Toxic": "SAFE", "Reactive": "DANGER" },
+            "Oxidizer": { "Flammable": "DANGER", "Acid": "DANGER", "Base": "CAUTION", "Toxic": "CAUTION", "Reactive": "DANGER" },
+            "Acid": { "Flammable": "CAUTION", "Oxidizer": "DANGER", "Base": "DANGER", "Toxic": "CAUTION", "Reactive": "DANGER" },
+            "Base": { "Flammable": "SAFE", "Oxidizer": "CAUTION", "Acid": "DANGER", "Toxic": "SAFE", "Reactive": "CAUTION" },
+            "Toxic": { "Flammable": "SAFE", "Oxidizer": "CAUTION", "Acid": "CAUTION", "Base": "SAFE", "Reactive": "CAUTION" },
+            "Reactive": { "Flammable": "DANGER", "Oxidizer": "DANGER", "Acid": "DANGER", "Base": "CAUTION", "Toxic": "CAUTION" }
+        };
+
+        // --- 2. INITIALIZATION & DOM MANIPULATION ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            renderTable(chemicals);
+            renderSDSNav();
+            setupEventListeners();
+            updateStats();
+        });
+
+        function setupEventListeners() {
+            document.getElementById('searchInput').addEventListener('input', filterChemicals);
+            document.getElementById('filterCategory').addEventListener('change', filterChemicals);
+            
+            // Compatibility Listeners
+            document.getElementById('chemA').addEventListener('change', checkCompatibility);
+            document.getElementById('chemB').addEventListener('change', checkCompatibility);
+        }
+
+        // --- 3. CHART.JS VISUALIZATIONS ---
+
+        function initCharts() {
+            // Hazard Distribution (Doughnut)
+            const hazardCtx = document.getElementById('hazardChart').getContext('2d');
+            
+            // Calculate real data
+            const hazardCounts = {};
+            chemicals.forEach(c => { hazardCounts[c.class] = (hazardCounts[c.class] || 0) + 1; });
+
+            new Chart(hazardCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Inflamables', 'Corrosivos', 'Tóxicos', 'Riesgo Salud', 'Oxidantes'],
+                    datasets: [{
+                        data: [
+                            hazardCounts['Flammable'] || 0,
+                            hazardCounts['Corrosive'] || 0,
+                            hazardCounts['Toxic'] || 0,
+                            hazardCounts['Health'] || 0,
+                            hazardCounts['Oxidizer'] || 0
+                        ],
+                        backgroundColor: ['#f56565', '#a0aec0', '#805ad5', '#4299e1', '#ecc94b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+
+            // Physical State/Storage (Bar) - Simulated for demo
+            const stateCtx = document.getElementById('stateChart').getContext('2d');
+            new Chart(stateCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Líquidos Granel', 'Tambores 200L', 'Sacos Sólidos', 'Envases Pequeños'],
+                    datasets: [{
+                        label: 'Volumen (Litros/Kg)',
+                        data: [15000, 5200, 3000, 800],
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, grid: { display: false } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // --- 4. TABLE LOGIC ---
+
+        function getHazardBadge(type) {
+            const styles = {
+                'Flammable': 'bg-red-100 text-red-800 border-red-200',
+                'Corrosive': 'bg-slate-200 text-slate-800 border-slate-300',
+                'Toxic': 'bg-purple-100 text-purple-800 border-purple-200',
+                'Health': 'bg-blue-100 text-blue-800 border-blue-200',
+                'Oxidizer': 'bg-yellow-100 text-yellow-800 border-yellow-200'
+            };
+            const icons = {
+                'Flammable': '🔥 Inflamable',
+                'Corrosive': '🧪 Corrosivo',
+                'Toxic': '☠️ Tóxico',
+                'Health': '👤 Riesgo Salud',
+                'Oxidizer': '⭕ Oxidante'
+            };
+            return `<span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full border ${styles[type] || 'bg-gray-100'}">${icons[type] || type}</span>`;
+        }
+
+        function renderNFPA(nfpa) {
+            return `
+                <div class="nfpa-diamond mx-auto">
+                    <div class="nfpa-red nfpa-quad text-white">${nfpa.f}</div>
+                    <div class="nfpa-blue nfpa-quad text-white">${nfpa.h}</div>
+                    <div class="nfpa-yellow nfpa-quad text-black">${nfpa.r}</div>
+                    <div class="nfpa-white nfpa-quad text-black">${nfpa.s}</div>
+                </div>
+            `;
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('chemicalTableBody');
+            tbody.innerHTML = '';
+            
+            data.forEach(chem => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition-colors cursor-pointer';
+                tr.onclick = () => showDetails(chem.id);
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm font-medium text-slate-900">${chem.name}</div>
+                        <div class="text-xs text-slate-500 font-mono">CAS: ${chem.cas}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">${chem.usage}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${getHazardBadge(chem.class)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center">${renderNFPA(chem.nfpa)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button class="text-blue-600 hover:text-blue-900 font-semibold">Ver Detalles →</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            document.getElementById('showing-count').innerText = `Mostrando ${data.length} resultados`;
+        }
+
+        function filterChemicals() {
+            const term = document.getElementById('searchInput').value.toLowerCase();
+            const cat = document.getElementById('filterCategory').value;
+            
+            const filtered = chemicals.filter(chem => {
+                const matchText = chem.name.toLowerCase().includes(term) || chem.cas.includes(term);
+                const matchCat = cat === 'all' || chem.class === cat;
+                return matchText && matchCat;
+            });
+            
+            renderTable(filtered);
+        }
+
+        function updateStats() {
+            document.getElementById('total-chem-count').innerText = chemicals.length;
+            const highFlam = chemicals.filter(c => c.class === 'Flammable' && c.nfpa.f >= 3).length;
+            document.getElementById('high-flam-count').innerText = highFlam;
+        }
+
+        // --- 5. MODAL LOGIC ---
+
+        function showDetails(id) {
+            const chem = chemicals.find(c => c.id === id);
+            if (!chem) return;
+
+            document.getElementById('modalTitle').innerText = chem.name;
+            document.getElementById('modalCAS').innerText = `CAS: ${chem.cas} | Uso: ${chem.usage}`;
+            document.getElementById('modalPPE').innerText = "🥽 🧤 🦺"; // Generic icons
+            
+            // Hazards
+            const hazardsContainer = document.getElementById('modalHazards');
+            hazardsContainer.innerHTML = chem.hazards.map(h => `<span class="bg-red-50 text-red-700 px-2 py-1 rounded text-xs font-bold border border-red-100">${h}</span>`).join('');
+
+            document.getElementById('modalFire').innerText = chem.details.fire;
+            document.getElementById('modalFirstAid').innerText = chem.details.firstAid;
+            document.getElementById('modalSpill').innerText = chem.details.spill;
+
+            document.getElementById('detailPanel').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('detailPanel').classList.add('hidden');
+        }
+
+        // --- 6. SDS EDUCATION LOGIC ---
+
+        function renderSDSNav() {
+            const container = document.getElementById('sds-buttons');
+            sdsSections.forEach(sec => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-blue-600 transition-all border border-transparent hover:border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500';
+                btn.innerText = sec.title;
+                btn.onclick = () => loadSDSContent(sec);
+                container.appendChild(btn);
+            });
+        }
+
+        function loadSDSContent(section) {
+            const display = document.getElementById('sds-content-display');
+            const title = document.getElementById('sds-title');
+            const desc = document.getElementById('sds-desc');
+            const tip = document.getElementById('sds-tip');
+
+            // Simple animation reset
+            display.classList.remove('animate-fade-in');
+            void display.offsetWidth; // trigger reflow
+            display.classList.add('animate-fade-in');
+
+            title.innerText = section.title;
+            desc.innerText = section.content;
+            tip.innerText = `💡 Tip Pro: ${section.tip}`;
+            tip.classList.remove('hidden');
+        }
+
+        // --- 7. COMPATIBILITY LOGIC ---
+
+        function checkCompatibility() {
+            const a = document.getElementById('chemA').value;
+            const b = document.getElementById('chemB').value;
+            const indicator = document.getElementById('compat-indicator');
+            const text = document.getElementById('compat-text');
+            const details = document.getElementById('compat-details');
+            const desc = document.getElementById('compat-desc');
+
+            if (!a || !b) {
+                indicator.innerText = "❓";
+                indicator.className = "w-24 h-24 rounded-full bg-slate-100 flex items-center justify-center text-4xl shadow-inner";
+                text.innerText = "Seleccione dos clases";
+                details.classList.add('hidden');
+                return;
+            }
+
+            if (a === b) {
+                 indicator.innerText = "✅";
+                 indicator.className = "w-24 h-24 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-4xl shadow-inner border-4 border-green-200";
+                 text.innerText = "Compatible";
+                 desc.innerText = "Misma clase de peligro. Pueden almacenarse juntos manteniendo las condiciones generales de seguridad.";
+                 details.classList.remove('hidden');
+                 return;
+            }
+
+            // Check rule A -> B
+            let result = "SAFE";
+            if (compatibilityRules[a] && compatibilityRules[a][b]) {
+                result = compatibilityRules[a][b];
+            } else if (compatibilityRules[b] && compatibilityRules[b][a]) {
+                // Check reverse just in case
+                result = compatibilityRules[b][a];
+            }
+
+            details.classList.remove('hidden');
+
+            if (result === 'DANGER') {
+                indicator.innerText = "⛔";
+                indicator.className = "w-24 h-24 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-4xl shadow-inner border-4 border-red-200 animate-pulse";
+                text.innerText = "INCOMPATIBLE";
+                text.className = "mt-4 font-bold text-lg text-red-600 text-center";
+                desc.innerText = "¡ALTO RIESGO! Estos materiales pueden reaccionar violentamente, generar calor, fuego o gases tóxicos. Deben almacenarse en bodegas separadas o con barreras físicas cortafuego.";
+            } else if (result === 'CAUTION') {
+                indicator.innerText = "⚠️";
+                indicator.className = "w-24 h-24 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center text-4xl shadow-inner border-4 border-yellow-200";
+                text.innerText = "Precaución";
+                text.className = "mt-4 font-bold text-lg text-yellow-600 text-center";
+                desc.innerText = "Almacenamiento segregado recomendado. Mantener distancia mínima de 3 metros o usar bandejas de contención separadas para evitar mezcla en caso de derrame.";
+            } else {
+                indicator.innerText = "✅";
+                indicator.className = "w-24 h-24 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-4xl shadow-inner border-4 border-green-200";
+                text.innerText = "Compatible";
+                text.className = "mt-4 font-bold text-lg text-green-600 text-center";
+                desc.innerText = "Generalmente seguro para almacenar en la misma área, siempre que se respeten los envases originales y condiciones ambientales.";
+            }
+        }
+
+        // Navigation Helper
+        function navTo(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+    </script>
+    
+    <!-- Visualization & Content Choices: 
+         - Stats (Chart.js): Donut for quick hazard assessment (visual impact), Bar for logistical planning.
+         - Master List (HTML Table): chosen for density of information and familiarity to engineers. Allows sorting/filtering which is crucial for large inventories.
+         - NFPA Diamond (CSS Grid): Recreated the iconic visual symbol using CSS Grid to avoid images/SVG dependency while maintaining standard safety recognition.
+         - SDS Guide (Accordion/Tab): Breaks down a dense legal document into bite-sized, interactive chunks to aid learning (Presentation goal).
+         - Compatibility Matrix (Logic + UI): Instead of a static giant table, an interactive calculator reduces cognitive load and errors.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. Charts via Chart.js Canvas. Icons via Unicode/CSS. -->
+</body>
+</html>
